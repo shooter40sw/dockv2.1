@@ -18,6 +18,8 @@ x-common-keys: &common-keys
     image: holyarrs/holyarrs:latest
     container_name: holyarrs
     environment:
+      - PUID=911
+      - PGID=1001
       - HOLYARRS_ALLOWED_HOSTS=arr.$DOMAINNAME
     volumes:
       - /opt/dock/holyarrs/config:/config
