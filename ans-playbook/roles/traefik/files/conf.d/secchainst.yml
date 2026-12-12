@@ -1,0 +1,8 @@
+http:
+  middlewares:
+    secchainst:
+      chain:
+        middlewares:
+          - secHeader
+          #- waf consumes too much CPU
+          #- crowdsec@docker

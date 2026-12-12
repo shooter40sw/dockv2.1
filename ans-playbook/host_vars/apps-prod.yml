@@ -1,0 +1,6 @@
+traefik_acme_server: "https://acme-v02.api.letsencrypt.org/directory"
+traefik_domain: srv.wire.qzz.io
+cifs_mount_point: /mnt/unas2
+cifs_remote_share: //unas.home.arpa/paperless
+cifs_credentials_file: /home/shooter/smbcred
+n8n_domain: n8n

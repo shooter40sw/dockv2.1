@@ -1,0 +1,8 @@
+username: "65532"
+userid: "65532"
+shuser: "shooter"
+# shuser: "shooter"
+dock_api: "1.54"
+# ansible_python_interpreter: /usr/bin/python3
+docker_apt_release_channel: "stable"
+docker_apt_repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stab"

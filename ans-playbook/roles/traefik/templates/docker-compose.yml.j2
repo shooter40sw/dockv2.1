@@ -1,0 +1,79 @@
+services:
+  traefik:
+    image: dhi.io/traefik:3
+    #image: traefik:latest
+    container_name: traefik
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /run:exec
+    read_only: true
+    restart: unless-stopped
+    depends_on:
+      socket-proxy:
+        condition: service_started
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+      # -- (Optional) Enable Dashboard, don't do in production
+      #- 8080:8080
+    volumes:
+      - ./config/traefik.yaml:/etc/traefik/traefik.yaml:ro
+      - ./logs:/var/log/traefik/
+      - {{ traefik_base_dir }}/secrets/:/etc/traefik/secrets/:ro
+      - {{ traefik_base_dir }}/conf.d/:/etc/traefik/conf.d/:ro
+      - {{ traefik_base_dir }}/secrets/:/var/traefik/certs/:rw
+    #- /run/docker.sock:/run/docker.sock:ro
+    #- $DOCKDIR/traefik/secrets/:/var/traefik/certs/:rw OLD WAY
+    ## -- (Optional) When using Cloudflare as Cert Resolver
+    environment:
+      - CF_DNS_API_TOKEN_FILE=/etc/traefik/secrets/cf_dns_api_token
+      - HTPASSWD_FILE=/opt/dock/traefik/secrets/basicauthcreds
+      - DOMAINNAME={{ traefik_domain }}
+
+    networks:
+      - docknet
+      - secure
+      - idp
+      - it
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.traefik-rtr.entrypoints=websecure
+      - traefik.http.routers.traefik-rtr.rule=Host(`traefik.{{ traefik_domain }}`)
+      - traefik.http.routers.traefik-rtr.service=api@internal
+    ## CHANGE THE PROVIDER LIKE THE FILE IN STATIC cloudflare to staging
+      - traefik.http.routers.traefik-rtr.tls.certresolver=cloudflare
+      - traefik.http.routers.traefik-rtr.tls=true
+    ## Middlewares Chain and Crowdsec
+      - traefik.http.routers.traefik-rtr.middlewares=secchaintf@file
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: socket-proxy
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /run
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - CONTAINERS=1
+      - LOG_LEVEL=warning
+    networks:
+      secure:
+
+networks:
+  docknet:
+    name: docknet
+    external: true
+  secure:
+    name: secure
+    external: true
+  it:
+    name: it
+    external: true
+  idp:
+    name: idp
+    external: true

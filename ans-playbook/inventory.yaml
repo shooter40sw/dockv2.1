@@ -1,0 +1,20 @@
+all:
+  children:
+    reverse_proxies:
+       hosts:
+        apps-prod:
+        apps-dev:
+        media-prod:
+        media-dev:
+  
+    app_server:
+       hosts:
+        apps-prod:  
+          ansible_host: 10.0.2.6
+          
+    media_servers:
+        hosts:
+         media-dev:
+           ansible_host: 10.0.2.7
+         media-prod:
+           ansible_host: 10.0.2.8

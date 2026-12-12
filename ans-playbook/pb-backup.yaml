@@ -1,0 +1,9 @@
+- name: Setup Traefik folders
+  hosts: reverse_proxies
+  become: true
+
+  roles:
+   - docker
+   - cifs
+   - traefik
+   - dapps

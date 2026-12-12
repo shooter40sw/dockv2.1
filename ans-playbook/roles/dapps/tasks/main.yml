@@ -1,0 +1,25 @@
+- name: Create .env file for dapps
+  ansible.builtin.template:
+    src: dapp.env.j2
+    owner: "{{ base_user }}"
+    group: "{{ base_group }}"
+    dest: "{{ base_dir }}/.env"
+    mode: "0600"
+- name: Copy paperless docker-compose.env file
+  ansible.builtin.copy:
+    src: docker-compose.env
+    dest: "{{ base_dir }}/docker-compose.env"
+    owner: "{{ base_user }}"
+    group: "{{ base_group }}"
+    mode: "0644"
+- name: Deploy docker-compose.yml for dapps
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ base_dir }}/docker-compose.yml"
+    owner: "{{ base_user }}"
+    group: "{{ base_group }}"
+    mode: "0644"
+- name: Start DAPPS stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ base_dir }}"
+    state: present

@@ -1,0 +1,15 @@
+traefik_user: 65532
+traefik_group: 65532
+traefik_base_dir: /opt/dock/traefik
+traefik_dirs:
+  - "{{ traefik_base_dir }}"
+  - "{{ traefik_base_dir }}/secrets"
+  - "{{ traefik_base_dir }}/config"
+  - "{{ traefik_base_dir }}/conf.d"
+  - "{{ traefik_base_dir }}/logs"
+docker_networks:
+  - docknet
+  - secure
+  - it
+  - idp
+  - db

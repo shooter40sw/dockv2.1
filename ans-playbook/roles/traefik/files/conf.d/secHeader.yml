@@ -1,0 +1,13 @@
+http:
+  middlewares:
+    secHeader:
+      headers:
+        frameDeny: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        referrerpolicy: same-origin
+        contenttypenosniff: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 315360000

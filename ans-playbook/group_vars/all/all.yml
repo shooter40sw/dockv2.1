@@ -1,0 +1,7 @@
+base_dir: /opt/dock
+base_user: shooter
+base_group: shooter
+ansible_user: shooter
+ansible_become: true
+ansible_become_method: sudo
+ansible_ssh_private_key_file: /home/shooter/Downloads/id_ed25519

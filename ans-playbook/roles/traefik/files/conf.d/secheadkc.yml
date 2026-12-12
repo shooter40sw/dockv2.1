@@ -1,0 +1,16 @@
+http:
+  middlewares:
+    secHeaderKC:
+      headers:
+        #frameDeny: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        referrerpolicy: same-origin
+        contenttypenosniff: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 315360000
+        contentSecurityPolicy: frame-src 'self'; frame-ancestors 'self'; object-src 'none'
+        customResponseHeaders:
+          X-Forwarded-Proto: https

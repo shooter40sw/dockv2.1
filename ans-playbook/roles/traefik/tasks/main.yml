@@ -1,0 +1,61 @@
+- name: Create base directory (/opt/dock)
+  ansible.builtin.file:
+    path: "{{ base_dir }}"
+    state: directory
+    owner: "{{ base_user }}"
+    group: "{{ base_group }}"
+    mode: "0755"
+- name: Create Traefik directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: "{{ traefik_user }}"
+    group: "{{ traefik_group }}"
+  loop: "{{ traefik_dirs }}"
+- name: Copy Traefik conf.d files
+  ansible.builtin.copy:
+    src: conf.d/
+    dest: "{{ traefik_base_dir }}/conf.d/"
+    owner: "{{ traefik_user }}"
+    group: "{{ traefik_group }}"
+    mode: "0644"
+
+- name: Deploy traefik config
+  ansible.builtin.template:
+    src: traefik.yml.j2
+    dest: "{{ traefik_base_dir }}/config/traefik.yaml"
+    owner: "{{ traefik_user }}"
+    group: "{{ traefik_group }}"
+    mode: "0644"
+# - name: Copy Traefik config files
+#  ansible.builtin.copy:
+#    src: config/
+#    dest: "{{ traefik_base_dir }}/config/"
+#    owner: "{{ traefik_user }}"
+#    group: "{{ traefik_group }}"
+#    mode: "0644"
+- name: Deploy Traefik secret files
+  ansible.builtin.template:
+    src: "secrets/{{ item.src }}"
+    dest: "{{ traefik_base_dir }}/secrets/{{ item.dest }}"
+    owner: "{{ traefik_user }}"
+    group: "{{ traefik_group }}"
+    mode: "0600"
+  loop:
+    - src: cf_dns_api_token.j2
+      dest: cf_dns_api_token
+
+    - src: basicauthcreds.j2
+      dest: basicauthcreds
+- name: Deploy docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ traefik_base_dir }}/docker-compose.yml"
+    owner: "{{ traefik_user }}"
+    group: "{{ traefik_group }}"
+    mode: "0644"
+# - name: Start Traefik stack
+#  community.docker.docker_compose_v2:
+#    project_src: "{{ traefik_base_dir }}"
+#    state: present

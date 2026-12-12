@@ -1,0 +1,111 @@
+global:
+  checkNewVersion: true
+  sendAnonymousUsage: false
+  # -- (Optional) Change log level and format here ...
+  #     - level: [TRACE, DEBUG, INFO, WARN, ERROR, FATAL]
+  #     - format: [common, json]
+log:
+  level: INFO
+  format: common
+  filePath: /var/log/traefik/traefik.log
+
+  # -- (Optional) Enable accesslog and change format here ...
+  #     - format: [common, json]
+accesslog:
+  format: common
+  filePath: /var/log/traefik/access.log
+
+  # -- (Optional) Enable API and Dashboard here, don't do in production
+api:
+  dashboard: true
+  disableDashboardAd: true
+  insecure: false
+
+# -- Change EntryPoints here...
+entryPoints:
+  web:
+    address: :80
+      # -- (Optional) Redirect all HTTP to HTTPS
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: :443
+    http3: {}
+  # -- (Optional) Add custom Entrypoint
+  # custom:
+  #   address: :8081
+
+# -- Configure your CertificateResolver here...
+certificatesResolvers:
+#     cloudflare-staging:
+#       acme:
+#         email: "jalband@proton.me"
+#         storage: /var/traefik/certs/cloudflare-acme.json
+#         caServer: "https://acme-staging-v02.api.letsencrypt.org/directory"
+# #       -- (Optional) Remove this section, when using DNS Challenge
+# #       httpChallenge:
+# #         entryPoint: web
+# #       -- (Optional) Configure DNS Challenge
+#         dnsChallenge:
+#           disablePropagationCheck: true
+#           delayBeforeCheck: "120"
+#           provider: cloudflare
+#           resolvers:
+#             - "1.1.1.1:53"
+#             - "9.9.9.9:53"
+  cloudflare:
+    acme:
+      email: "jalband@proton.me"
+      storage: /var/traefik/certs/cloudflare-acme.json
+      caServer: "{{ traefik_acme_server }}"
+#       -- (Optional) Remove this section, when using DNS Challenge
+#       httpChallenge:
+#         entryPoint: web
+#       -- (Optional) Configure DNS Challenge
+      keyType: EC384
+      dnsChallenge:
+        provider: cloudflare
+        propagation:
+          delayBeforeChecks: 120
+        resolvers:
+          - "1.1.1.1:53"
+          - "9.9.9.9:53"
+
+# -- (Optional) Disable TLS Cert verification check
+serversTransport:
+  insecureSkipVerify: false
+
+# -- (Optional) Overwrite Default Certificates
+tls:
+#   stores:
+#     default:
+#       defaultCertificate:
+#         certFile: /etc/traefik/certs/cert.pem
+#         keyFile: /etc/traefik/certs/cert-key.pem
+# -- (Optional) Disable TLS version 1.0 and 1.1
+  options:
+    default:
+      minVersion: VersionTLS13
+
+providers:
+  docker:
+    # -- (Optional) Enable this, if you want to expose all containers automatically
+    exposedByDefault: false
+    #endpoint: "unix:///var/run/docker.sock"
+    endpoint: "tcp://socket-proxy:2375"
+  file:
+    directory: /etc/traefik/conf.d/
+    watch: true
+    debugLogGeneratedTemplate: true
+
+#experimental: not necessary for internal and not compatible with read only
+#  plugins:
+#    bouncer:
+#      moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+#      version: v1.3.5
+    # coraza: #consumes too much CPU
+    #   moduleName: github.com/jcchavezs/coraza-http-wasm-traefik
+    #   version: v0.3.0

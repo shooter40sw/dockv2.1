@@ -1,0 +1,11 @@
+- name: Deploy docker-compose.yml for media stack
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ base_dir }}/docker-compose.yml"
+    owner: "{{ base_user }}"
+    group: "{{ base_group }}"
+    mode: "0644"
+- name: Start media stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ base_dir }}"
+    state: present

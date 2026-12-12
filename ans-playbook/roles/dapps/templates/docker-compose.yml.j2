@@ -1,0 +1,224 @@
+services:
+  #Keycloak with Postgresql
+  postgresql:
+    #image: postgres:latest
+    image: dhi.io/postgres:18-alpine3.22
+    container_name: postgresql
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges
+    environment:
+      POSTGRES_USER: xkeycloakx
+      POSTGRES_DB: keycloakdbx
+      POSTGRES_PASSWORD: ${PSQLPW} #WITH ENV FILE
+    volumes:
+      - idp_database:/var/lib/postgresql
+    healthcheck:
+      interval: 30s
+      retries: 5
+      start_period: 20s
+      test:
+      - CMD-SHELL
+      - pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}
+      timeout: 5s
+    networks:
+      db:
+
+  keycloak:
+    image: dhi.io/keycloak:26 
+    #image: quay.io/keycloak/keycloak:latest
+    container_name: keycloak
+    restart: unless-stopped
+    command: start
+    security_opt:
+      - no-new-privileges
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - KC_PROXY_ADDRESS_FORWARDING=true
+      - KC_PROXY_HEADERS=xforwarded 
+      - KC_HOSTNAME_STRICT=true
+      - KC_HTTP_ENABLED=true
+      - KC_HOSTNAME=idp.{{ traefik_domain }}
+      - KC_DB=postgres
+      - KC_DB_USERNAME=xkeycloakx
+      - KC_DB_PASSWORD=${PSQLPW}
+      - KC_DB_URL_HOST=postgresql
+      - KC_DB_URL_PORT=5432
+      - KC_DB_URL_DATABASE=keycloakdbx
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=${KCPW}
+      #- KC_LOG=syslog
+      #- KC_LOG_SYSLOG_PROTOCOL=udp
+      #- KC_LOG_SYSLOG_APP_NAME=keycloak-pi
+      #- KC_LOG_SYSLOG_LEVEL=debug
+      #- KC_LOG_SYSLOG_ENDPOINT=wazuh.home.arpa:514
+      #- KC_LOG_SYSLOG_OUTPUT=json #TEST for wazuh and it does not decode by default
+      #- KC_LOG_SYSLOG_TYPE=rfc3164 #TEST FOR WAZUH DEFAULT AND NEW RFC5424
+      #- KC_HTTPS_CERTIFICATE_FILE=/etc/x509/https/fullchain.pem
+      #- KC_HTTPS_CERTIFICATE_KEY_FILE=/etc/x509/https/privkey.pem
+      #- https-certificate-file=/etc/letsencrypt/live/test.intonothing.net/cert.pem
+      #- https-certificate-key-file=/etc/letsencrypt/live/test.intonothing.net/privkey.pem
+    #If behind proxy comment
+    #ports:
+    #  - 8080:8080
+    #  - 8443:8443
+    #  - 9000:9000
+
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.idp.entrypoints=websecure
+      - traefik.http.routers.idp.rule=Host(`idp.{{ traefik_domain }}`)
+      - traefik.http.routers.idp.tls.certresolver=cloudflare #change this to cloudflare alone when on prod
+      - traefik.http.routers.idp.tls=true
+      - traefik.docker.network=idp
+      #- traefik.http.services.idp.loadbalancer.server.port=8080
+      - traefik.http.routers.idp.middlewares=secHeaderKC@file
+    networks:
+      idp:
+      db:
+
+  # PAPERLESS NGX
+  broker:
+    image: docker.io/library/redis:latest
+    container_name: paper-redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - paper_redisdata:/data
+    networks:
+      - db
+ 
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paper-srv
+    user: '1000'
+    restart: unless-stopped
+    #security_opt:
+    #  - no-new-privileges:true
+    #tmpfs:
+    # - /run:exec
+    #read_only: true
+    depends_on:
+      - broker
+    #ports:
+    #  - "8000:8000"
+    volumes:
+      - paper_data:/usr/src/paperless/data #original mapping
+      - paper_media:/usr/src/paperless/media #original mapping
+      #- ./export:/usr/src/paperless/export #original mapping
+      #- ./consume:/usr/src/paperless/consume #original mapping
+      #- /mnt/unas2/data:/usr/src/paperless/data  #not needed if used above
+      #- /mnt/unas2/media:/usr/src/paperless/media # Leave it to test no so many documents to be there
+      - /mnt/unas2/export:/usr/src/paperless/export
+      - /mnt/unas2/consume/:/usr/src/paperless/consume
+
+    env_file: docker-compose.env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      #PAPERLESS_DBHOST: db #when using postgres container
+      PAPERLESS_URL: https://paper.{{ traefik_domain }}
+      PAPERLESS_ALLOWED_HOSTS: paper.{{ traefik_domain }}
+      PAPERLESS_CORS_ALLOWED_HOSTS: https://paper.{{ traefik_domain }}
+      #PAPERLESS_URL: http://paper.home.arpa:8000
+      PAPERLESS_APPS: "allauth.socialaccount.providers.openid_connect"
+      PAPERLESS_SOCIALACCOUNT_PROVIDERS: '{"openid_connect": {"APPS": [{"provider_id": "keycloak","name": "Keycloak","client_id": "PaperlessNGX","secret": "97gTONa0Lu1lplWiGUR27cQcRXFaQukm","settings": { "server_url": "https://idp.srv.wire.qzz.io/realms/itlab/.well-known/openid-configuration"}}]}}'
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.prp.entrypoints=websecure
+      - traefik.http.routers.prp.rule=Host(`paper.{{ traefik_domain }}`)
+      - traefik.http.routers.prp.tls.certresolver=cloudflare #change this to cloudflare alone when on prod
+      - traefik.http.routers.prp.tls=true #HAS TO BE COMMENTED FOR THE FILE TO BE USED mintls13
+      - traefik.http.routers.prp.middlewares=secchainst@file
+      - traefik.docker.network=docknet
+    networks:
+      - docknet
+      - db
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    #tmpfs:
+    #  - /run:exec
+    #read_only: true
+    #ports:
+    #  - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_HOST={{ n8n_domain }}.{{ traefik_domain }}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - NODE_ENV=production
+      - WEBHOOK_URL=https://{{ n8n_domain }}.{{ traefik_domain }}/
+      - DB_SQLITE_POOL_SIZE=2
+      - N8N_RUNNERS_ENABLED=true
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+      - N8N_GIT_NODE_DISABLE_BARE_REPOS=true
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      #- GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - {{ base_dir }}/n8n/files:/files
+
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.n8n.entrypoints=websecure
+     #- traefik.http.routers.n8n.rule=Host(`it.pi.intonothing.net`)
+      - traefik.http.routers.n8n.rule=Host(`n8n.{{ traefik_domain }}`)
+      - traefik.http.routers.n8n.tls.certresolver=cloudflare #change this to cloudflare alone when on prod
+      - traefik.http.routers.n8n.tls=true #HAS TO BE COMMENTED FOR THE FILE TO BE USED mintls13
+      - traefik.http.routers.n8n.middlewares=secchainst@file
+    networks:
+      - it
+
+  it-tools:
+    image: 'corentinth/it-tools:latest'
+    container_name: it-tools
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+    - /run:exec
+    read_only: true
+    environment:
+      - PUID=1000
+      - PGID=1000
+    # ports:
+    #   - '8080:80'
+    volumes:
+      - it-tools-data:/var/cache/nginx/
+      - it-tools-nginx:/etc/nginx/
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.it.entrypoints=websecure
+      - traefik.http.routers.it.rule=Host(`it.{{ traefik_domain }}`)
+      - traefik.http.routers.it.tls.certresolver=cloudflare 
+      - traefik.http.routers.it.tls=true
+      - traefik.docker.network=it
+      - traefik.http.routers.it.middlewares=secchainst@file
+    restart: unless-stopped
+    networks:
+       - it
+
+volumes:
+  paper_data:
+  paper_media:
+  paper_redisdata:
+  n8n_data:
+  idp_database:
+  it-tools-data:
+  it-tools-nginx:
+networks:
+  idp:
+    external: true
+  db:
+    external: true
+  it:
+    external: true
+  docknet:
+    external: true

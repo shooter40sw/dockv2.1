@@ -1,0 +1,29 @@
+- name: Install CIFS utilities
+  ansible.builtin.package:
+    name: cifs-utils
+    state: present
+
+- name: Ensure mountpoint exists
+  ansible.builtin.file:
+    path: "{{ cifs_mount_point }}"
+    state: directory
+    mode: '0755'
+
+- name: Create SMB credential file
+  ansible.builtin.copy:
+    dest: "{{ cifs_credentials_file }}"
+    owner: root
+    group: root
+    mode: '0600'
+    content: |
+      username={{ cifs_user }}
+      password={{ cifs_pw }}
+  no_log: true
+
+- name: Configure fstab entry
+  ansible.posix.mount:
+    path: "{{ cifs_mount_point }}"
+    src: "{{ cifs_remote_share }}"
+    fstype: cifs
+    opts: "credentials={{ cifs_credentials_file }},vers=3.1.1,uid=1000,gid=1000,file_mode=0644,dir_mode=0755"
+    state: mounted
