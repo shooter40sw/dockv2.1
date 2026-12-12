@@ -12,114 +12,36 @@ x-common-keys: &common-keys
     - PUID=911
     - PGID=1001
 
-##PROWLARR DOCKER COMPOSE
-services:
-  prowlarr:
+## HOLYARRS
+  holyarrs:
     <<: *common-keys
-    image: lscr.io/linuxserver/prowlarr:latest
-    container_name: prowlarr
+    image: holyarrs/holyarrs:latest
+    container_name: holyarrs
+    environment:
+      - HOLYARRS_ALLOWED_HOSTS=arr.$DOMAINNAME
     volumes:
-      - $DOCKDIR/prowlarr/data:/config
-    #ports:
-    #  - 9696:9696
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.prowlarr.entrypoints=websecure
-      - traefik.http.routers.prowlarr.rule=Host(`prowlar.$DOMAINNAME`)
-      - traefik.http.routers.prowlarr.tls=true
-      - traefik.http.routers.prowlarr.middlewares=secchainst@file
-      - traefik.http.routers.prowlarr.tls.certresolver=cloudflare 
-      #- traefik.http.routers.prowlarr.middlewares=crowdsec@docker
-      # Definition of the service
-      #- traefik.http.services.prowlarr.loadbalancer.server.port=9696
-      # Definition of the middleware
-      # - traefik.http.middlewares.crowdsec.plugin.bouncer.enabled=true
-      # - traefik.http.middlewares.crowdsec.plugin.bouncer.crowdseclapikey=$CSDOCKAPI
-      # - traefik.http.middlewares.crowdsec.plugin.bouncer.loglevel=DEBUG
-      # # Enable AppSec
-      # - traefik.http.middlewares.crowdsec.plugin.bouncer.crowdsecappsecenabled=true
-      # # Define AppSec host and port informations
-      # - traefik.http.middlewares.crowdsec.plugin.bouncer.crowdsecappsechost=crowdsec:7422
-    networks:
-      docknet:
-## RADARR DOCKER COMPOSE
-  radarr:
-    <<: *common-keys
-    image: lscr.io/linuxserver/radarr:latest
-    container_name: radarr
-    depends_on:
-      prowlarr:
-        condition: service_started
-    volumes:
-      - $DOCKDIR/radarr/data:/config
+      - /opt/dock/holyarrs/config:/config
+      - /opt/dock/holyarrs/data:/data
       - /mnt/media:/media
     #ports:
-    #  - 7878:7878
+    #  - 6262:6262
+    restart: unless-stopped
     labels:
       - traefik.enable=true
-      - traefik.http.routers.radarr.entrypoints=websecure
-      - traefik.http.routers.radarr.rule=Host(`radar.$DOMAINNAME`)
-      - traefik.http.routers.radarr.tls=true
-      - traefik.http.routers.radarr.middlewares=secchainst@file
-      - traefik.http.routers.radarr.tls.certresolver=cloudflare 
-      
+      - traefik.http.routers.arr.entrypoints=websecure
+      - traefik.http.routers.arr.rule=Host(`arr.$DOMAINNAME`)
+      - traefik.http.routers.arr.tls.certresolver=cloudflare
+      - traefik.http.routers.arr.tls=true
+      - traefik.http.routers.arr.middlewares=secchainst@file
     networks:
       docknet:
 
-## SONARR DOCKER COMPOSE
-  sonarr:
-    <<: *common-keys
-    image: lscr.io/linuxserver/sonarr:latest
-    container_name: sonarr
-    depends_on:
-      radarr:
-        condition: service_started
-    volumes:
-      - $DOCKDIR/sonarr/data:/config
-      - /mnt/media:/media #optional
-    #ports:
-    #  - 8989:8989
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.sonarr.entrypoints=websecure
-      - traefik.http.routers.sonarr.rule=Host(`sonar.$DOMAINNAME`)
-      - traefik.http.routers.sonarr.tls=true
-      - traefik.http.routers.sonarr.tls.certresolver=cloudflare
-      - traefik.http.routers.sonarr.middlewares=secchainst@file
-    networks:
-      docknet:
 
-## BAZARR DOCKER COMPOSE
-  bazarr:
-    <<: *common-keys
-    image: lscr.io/linuxserver/bazarr:latest
-    container_name: bazarr
-    depends_on:
-      sonarr:
-        condition: service_started
-    volumes:
-      - $DOCKDIR/bazarr/config:/config
-      - /mnt/media/movies:/movies #optional
-      - /mnt/media/shows:/shows #optional
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.bazarr.entrypoints=websecure
-      - traefik.http.routers.bazarr.rule=Host(`bazarr.$DOMAINNAME`)
-      - traefik.http.routers.bazarr.tls.certresolver=cloudflare #change this to cloudflare alone when on prod
-      - traefik.http.routers.bazarr.tls=true #HAS TO BE COMMENTED FOR THE FILE TO BE USED mintls13
-      - traefik.http.routers.bazarr.middlewares=secchainst@file
-    #ports:
-    #  - 6767:6767
-    networks:
-      docknet:
 ## TRANSMISSION DOCKER COMPOSE
   transmission:
     <<: *common-keys
     image: lscr.io/linuxserver/transmission:latest
     container_name: transmission
-    depends_on:
-      bazarr:
-        condition: service_started
     volumes:
       - /mnt/media/downloads:/media/downloads
       - $DOCKDIR/transmission/data:/config

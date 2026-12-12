@@ -1,5 +1,5 @@
 traefik_acme_server: "https://acme-v02.api.letsencrypt.org/directory"
-traefik_domain: box.wire.qzz.io
+traefik_domain: box.mortal.gripe
 cifs_mount_point: /mnt/unas2
 cifs_remote_share: //unas.home.arpa/media
 cifs_credentials_file: /home/shooter/smbcred
