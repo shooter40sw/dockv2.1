@@ -1,0 +1,5 @@
+- name: Media applications
+  hosts: media-prod
+  become: true
+  roles:
+    - media

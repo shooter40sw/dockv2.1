@@ -12,7 +12,9 @@ x-common-keys: &common-keys
     - PUID=911
     - PGID=1001
 
-holyarrs:
+services:
+
+  holyarrs:
     <<: *common-keys
     image: holyarrs/holyarrs:latest
     container_name: holyarrs
